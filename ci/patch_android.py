@@ -52,10 +52,10 @@ def write_key_properties(store_file: str, store_pw: str, key_alias: str, key_pw:
 
 
 KTS_HEADER = """
-val keystoreProperties = java.util.Properties()
+val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
 if (keystorePropertiesFile.exists()) {
-    keystoreProperties.load(java.io.FileInputStream(keystorePropertiesFile))
+    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 """
 
@@ -96,6 +96,13 @@ def patch_gradle() -> None:
     if kts.exists():
         s = kts.read_text(encoding="utf-8")
         if "keystoreProperties" not in s:
+            # Kotlin DSL에서는 java.util.* 를 직접 쓰면 Gradle의 java 확장으로 해석되므로 import 사용
+            imports = ""
+            if "import java.util.Properties" not in s:
+                imports += "import java.util.Properties\n"
+            if "import java.io.FileInputStream" not in s:
+                imports += "import java.io.FileInputStream\n"
+            s = imports + ("\n" if imports else "") + s
             s = s.replace("\nandroid {", KTS_HEADER + "\nandroid {", 1)
             s = s.replace("    buildTypes {", KTS_SIGNING + "    buildTypes {", 1)
             new_release = (
